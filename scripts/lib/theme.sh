@@ -11,7 +11,8 @@ cleanup_failed_theme() {
   local theme_id=$1
   echo "🧹 Attempting to cleanup theme ${theme_id}..."
   
-  if shopify theme delete --theme "${theme_id}" --force 2>&1 | grep -q "Success"; then
+  # The exit status is the only success signal both CLI 4 and CLI 5 share.
+  if shopify theme delete --theme "${theme_id}" --force >/dev/null 2>&1; then
     echo "✅ Successfully deleted theme ${theme_id}"
     return 0
   else
@@ -298,10 +299,7 @@ upload_theme() {
   LAST_UPLOAD_OUTPUT="$OUTPUT"
   
   # Try to parse JSON response
-  parsed_json=$(printf '%s' "$OUTPUT" | grep -o '{"theme":{.*}}$' | tail -1 || echo "")
-  if [ -z "$parsed_json" ]; then
-    parsed_json=$(printf '%s' "$OUTPUT" | grep -o '{"theme":{.*}}' | tail -1 || echo "")
-  fi
+  parsed_json=$(extract_push_json "$OUTPUT")
 
   if [ $status -eq 0 ]; then
     if [ -n "$parsed_json" ]; then
@@ -394,12 +392,8 @@ create_theme_with_retry() {
 
       # Extract JSON from the output
       local parsed_json
-      parsed_json=$(printf '%s' "$OUTPUT" | grep -o '{"theme":{.*}}$' | tail -1 || echo "")
-      
-      if [ -z "$parsed_json" ]; then
-        parsed_json=$(printf '%s' "$OUTPUT" | grep -o '{"theme":{.*}}' | tail -1 || echo "")
-      fi
-      
+      parsed_json=$(extract_push_json "$OUTPUT")
+
       if [ -n "$parsed_json" ]; then
         echo "✅ Found JSON response from Shopify CLI"
         
@@ -460,7 +454,7 @@ create_theme_with_retry() {
         echo "📝 Full JSON was: $parsed_json"
         # Try to extract it manually
         local manual_theme_id
-        manual_theme_id=$(echo "$parsed_json" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+        manual_theme_id=$(echo "$parsed_json" | grep -o '"id":"\?[0-9]*' | head -1 | cut -d: -f2 | tr -d '"')
         if [ -n "$manual_theme_id" ]; then
           echo "🔍 Manually extracted theme ID: $manual_theme_id"
           CREATED_THEME_ID="$manual_theme_id"

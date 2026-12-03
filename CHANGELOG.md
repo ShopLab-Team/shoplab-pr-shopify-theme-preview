@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] - 2026-12-03
+
+### Fixed
+- Works with Shopify CLI 5, which the action installs as `@latest`. CLI 5 prints the `theme push --json` result across several lines, reports problems as `status` and `issues`, and wraps `theme list --json` as `{ "themes": [...] }`. Before this fix a new preview was reported as failed although it was created, a preview with errors was kept instead of deleted, an update with errors was reported as successful, and closing a PR didn't delete its theme when it had to be found by name.
+- Deleting a theme checks the CLI exit status instead of looking for the word "Success".
+
 ## [1.1.4] - 2026-01-06
 
 ### Added

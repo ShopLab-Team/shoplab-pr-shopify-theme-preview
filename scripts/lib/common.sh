@@ -76,18 +76,39 @@ extract_json_value() {
       echo "$json_input" | node -e "try{const o=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log((o.theme?.id)||'');}catch(e){console.log('');}"
       ;;
     "error_count")
-      echo "$json_input" | node -e "try{const o=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log((o.theme?.errors)?Object.keys(o.theme.errors).length:0);}catch(e){console.log('0');}"
+      # CLI 5 reports a "status" and an "issues" list; CLI 4 an errors object on the theme.
+      echo "$json_input" | node -e "try{const o=JSON.parse(require('fs').readFileSync(0,'utf8'));if(o.status){console.log(o.status==='success'?0:Math.max(o.issues?.length||0,1));}else{console.log((o.theme?.errors)?Object.keys(o.theme.errors).length:0);}}catch(e){console.log('0');}"
       ;;
     "warning")
       echo "$json_input" | node -e "try{const o=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(o.theme?.warning||'');}catch(e){console.log('');}"
       ;;
     "format_errors")
-      echo "$json_input" | node -e "try{const o=JSON.parse(require('fs').readFileSync(0,'utf8'));const e=o.theme?.errors||{};const l=Object.entries(e).map(([k,v])=>'• '+k+': '+(Array.isArray(v)?v.join(', '):v));console.log(l.join('\\n'));}catch(e){console.log('');}"
+      echo "$json_input" | node -e "try{const o=JSON.parse(require('fs').readFileSync(0,'utf8'));const e=o.theme?.errors||{};const l=Object.entries(e).map(([k,v])=>'• '+k+': '+(Array.isArray(v)?v.join(', '):v));const i=(o.issues||[]).map(x=>'• '+String(x.filePath||'').replace(/^.*\\/(?=(assets|blocks|config|layout|locales|sections|snippets|templates)\\/)/,'')+': '+x.message);console.log(l.concat(i).join('\\n'));}catch(e){console.log('');}"
       ;;
     *)
       echo ""
       ;;
   esac
+}
+
+# Helper function: find the `theme push --json` result in mixed CLI output.
+# CLI 4 prints it on one line; CLI 5 prints it indented across lines, among one-line progress events.
+extract_push_json() {
+  local output="$1"
+  local json
+  json=$(printf '%s' "$output" | grep -o '{"theme":{.*}}' | tail -1 || true)
+  if [ -z "$json" ]; then
+    json=$(printf '%s' "$output" | node -e '
+      const lines = require("fs").readFileSync(0, "utf8").split(/\r?\n/);
+      for (let start = lines.length - 1; start >= 0; start--) {
+        if (lines[start] !== "{") continue;
+        try {
+          const result = JSON.parse(lines.slice(start, lines.indexOf("}", start) + 1).join("\n"));
+          if (result.theme) { console.log(JSON.stringify(result)); break; }
+        } catch (e) {}
+      }' || true)
+  fi
+  printf '%s' "$json"
 }
 
 # Helper function: extract the most recent theme marker from PR comments
@@ -147,4 +168,5 @@ export -f strip_ansi_codes
 export -f clean_for_slack
 export -f parse_json
 export -f extract_json_value
+export -f extract_push_json
 export -f extract_latest_theme_marker

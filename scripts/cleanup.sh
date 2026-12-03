@@ -194,7 +194,9 @@ find_and_delete_by_name() {
     process.stdin.on("data", chunk => data += chunk);
     process.stdin.on("end", () => {
       try {
-        const themes = JSON.parse(data);
+        const parsed = JSON.parse(data);
+        // CLI 5 wraps the list as { themes: [...] }
+        const themes = Array.isArray(parsed) ? parsed : parsed.themes;
         if (Array.isArray(themes)) {
           const theme = themes.find(t => t.name === process.argv[1]);
           if (theme && theme.id) {

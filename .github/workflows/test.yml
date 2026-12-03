@@ -26,6 +26,9 @@ jobs:
 
       - name: Test pull_source_settings
         run: bash tests/pull-source-settings.sh
+
+      - name: Test theme push output parsing
+        run: bash tests/push-output.sh
           
       - name: Validate action.yml
         run: |
